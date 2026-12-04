@@ -1,3 +1,7 @@
+## MotivRP local patch — verified clothing capture
+
+Batch and wardrobe recapture now skip invalid or unapplied component/prop variations, verify the drawable and texture before requesting a screenshot and before upload, and log skipped IDs in F8. Existing images, filenames and Customize.lua are unchanged. In-game verification required.
+
 # Changelog
 
 Notable changes to uz_AutoShot. Versions follow [Semantic Versioning](https://semver.org/). Full notes for every version are on the [releases page](https://github.com/uz-scripts/uz_AutoShot/releases).

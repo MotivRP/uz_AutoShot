@@ -406,7 +406,22 @@ local function ForceHighQuality()
     SetFocusPosAndVel(0.0, 0.0, -150.0, 0.0, 0.0, 0.0)
 end
 
+local function VariationMatches(ped, kind, slot, drawable, texture)
+    if not DoesEntityExist(ped) then return false end
+    if kind == 'component' then
+        return GetPedDrawableVariation(ped, slot) == drawable and GetPedTextureVariation(ped, slot) == texture
+    end
+    return GetPedPropIndex(ped, slot) == drawable and GetPedPropTextureIndex(ped, slot) == texture
+end
+
+local function LogRejectedVariation(gender, kind, slot, drawable, texture, reason)
+    print(('^3[uz_AutoShot]^0 SKIPPED %s %s slot=%d drawable=%d texture=%d: %s'):format(gender, kind, slot, drawable, texture, reason))
+end
+
 local function WaitForClothingLoaded(ped, componentId, drawableId, textureId)
+    if not DoesEntityExist(ped) or drawableId < 0 or drawableId >= GetNumberOfPedDrawableVariations(ped, componentId)
+        or textureId < 0 or textureId >= GetNumberOfPedTextureVariations(ped, componentId, drawableId)
+        or not IsPedComponentVariationValid(ped, componentId, drawableId, textureId) then return false end
     -- Preload texture
     SetPedPreloadVariationData(ped, componentId, drawableId, textureId)
     local timeout = GetGameTimer() + 800
@@ -422,13 +437,18 @@ local function WaitForClothingLoaded(ped, componentId, drawableId, textureId)
     Wait(0)
     ForceHighQuality()
     Wait(0)
+    local deadline = GetGameTimer() + 1000
+    while not VariationMatches(ped, 'component', componentId, drawableId, textureId) and GetGameTimer() < deadline and not isCancelled do Wait(0) end
+    return VariationMatches(ped, 'component', componentId, drawableId, textureId)
 end
 
 local function WaitForPropLoaded(ped, propId, drawableId, textureId)
+    if not DoesEntityExist(ped) or drawableId < 0 or drawableId >= GetNumberOfPedPropDrawableVariations(ped, propId)
+        or textureId < 0 or textureId >= GetNumberOfPedPropTextureVariations(ped, propId, drawableId) then return false end
     SetPedPropIndex(ped, propId, drawableId, textureId, true)
     Wait(0)
     local timeout = GetGameTimer() + 2000
-    while GetPedPropIndex(ped, propId) ~= drawableId and GetGameTimer() < timeout do
+    while not VariationMatches(ped, 'prop', propId, drawableId, textureId) and GetGameTimer() < timeout and not isCancelled do
         Wait(10)
     end
 
@@ -439,6 +459,7 @@ local function WaitForPropLoaded(ped, propId, drawableId, textureId)
         Wait(10)
     end
     Wait(Customize.TextureLoadWait)
+    return VariationMatches(ped, 'prop', propId, drawableId, textureId)
 end
 
 -- ════════════════════════════════════════════════════════
@@ -523,9 +544,10 @@ local function ServerReady()
     return false
 end
 
-local function CaptureAndUpload(filename)
+local function CaptureAndUpload(filename, verify)
     WaitForPendingUploads((Customize.MaxPendingUploads or 2) - 1)
     if isCancelled then return end
+    if verify and not verify() then return end
 
     ForceHighQuality()
 
@@ -555,6 +577,8 @@ local function CaptureAndUpload(filename)
         return
     end
 
+    if verify and not verify() then return end
+    if isCancelled then return end
     nextUploadId = nextUploadId + 1
     pendingUploads[nextUploadId] = GetGameTimer()
     pendingCount = pendingCount + 1
@@ -989,14 +1013,22 @@ local function CaptureComponents(ped, gender, selectedSet)
                 WaitForResume()
                 if isCancelled then return end
 
-                WaitForClothingLoaded(ped, cat.componentId, drawableId, textureId)
+                local applied = WaitForClothingLoaded(ped, cat.componentId, drawableId, textureId)
                 ReapplyRotation(ped, preset, hasSaved)
                 Wait(Customize.WaitAfterApply)
 
                 local filename = textureId > 0
                     and ('%s/%d/%d_%d'):format(gender, cat.componentId, drawableId, textureId)
                     or  ('%s/%d/%d'):format(gender, cat.componentId, drawableId)
-                CaptureAndUpload(filename)
+                if applied then
+                    CaptureAndUpload(filename, function()
+                        local ok = VariationMatches(ped, 'component', cat.componentId, drawableId, textureId)
+                        if not ok then LogRejectedVariation(gender, 'component', cat.componentId, drawableId, textureId, 'variation changed before upload') end
+                        return ok
+                    end)
+                else
+                    LogRejectedVariation(gender, 'component', cat.componentId, drawableId, textureId, 'invalid or not applied')
+                end
 
                 captured = captured + 1
                 SendProgress(captured, totalItems, cat.label)
@@ -1041,14 +1073,22 @@ local function CaptureProps(ped, gender, selectedSet)
                 WaitForResume()
                 if isCancelled then return end
 
-                WaitForPropLoaded(ped, cat.propId, drawableId, textureId)
+                local applied = WaitForPropLoaded(ped, cat.propId, drawableId, textureId)
                 ReapplyRotation(ped, preset, hasSaved)
                 Wait(Customize.WaitAfterApply)
 
                 local filename = textureId > 0
                     and ('%s/prop_%d/%d_%d'):format(gender, cat.propId, drawableId, textureId)
                     or  ('%s/prop_%d/%d'):format(gender, cat.propId, drawableId)
-                CaptureAndUpload(filename)
+                if applied then
+                    CaptureAndUpload(filename, function()
+                        local ok = VariationMatches(ped, 'prop', cat.propId, drawableId, textureId)
+                        if not ok then LogRejectedVariation(gender, 'prop', cat.propId, drawableId, textureId, 'variation changed before upload') end
+                        return ok
+                    end)
+                else
+                    LogRejectedVariation(gender, 'prop', cat.propId, drawableId, textureId, 'invalid or not applied')
+                end
 
                 captured = captured + 1
                 SendProgress(captured, totalItems, cat.label)
@@ -1497,15 +1537,16 @@ local function RecaptureSpecificItems(items)
             currentAnim = nil
         end
 
+        local applied = true
         if item.type == 'overlay' then
             for i = 0, 12 do SetPedHeadOverlay(ped, i, 255, 1.0) end
             ApplyOverlayWithColor(ped, item.id, item.drawable)
         elseif item.type == 'tattoo' then
             ApplyTattoo(ped, tattoo)
         elseif item.type == 'component' then
-            WaitForClothingLoaded(ped, item.id, item.drawable, item.texture)
+            applied = WaitForClothingLoaded(ped, item.id, item.drawable, item.texture)
         else
-            WaitForPropLoaded(ped, item.id, item.drawable, item.texture)
+            applied = WaitForPropLoaded(ped, item.id, item.drawable, item.texture)
         end
 
         ReapplyRotation(ped, preset, hasSaved)
@@ -1526,7 +1567,17 @@ local function RecaptureSpecificItems(items)
                 or  ('%s/prop_%d/%d'):format(captureGender, item.id, item.drawable)
         end
 
-        CaptureAndUpload(filename)
+        if not applied then
+            LogRejectedVariation(captureGender, item.type, item.id, item.drawable, item.texture, 'invalid or not applied')
+        elseif item.type == 'component' or item.type == 'prop' then
+            CaptureAndUpload(filename, function()
+                local ok = VariationMatches(ped, item.type, item.id, item.drawable, item.texture)
+                if not ok then LogRejectedVariation(captureGender, item.type, item.id, item.drawable, item.texture, 'variation changed before upload') end
+                return ok
+            end)
+        else
+            CaptureAndUpload(filename)
+        end
         captured = captured + 1
         SendProgress(captured, total, item.type == 'component' and tostring(item.id)
             or item.type == 'tattoo' and tattoo.overlay
