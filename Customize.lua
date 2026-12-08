@@ -18,6 +18,7 @@ Customize.StudioHeading     = 180.0
 Customize.WaitAfterApply    = 500           -- ms
 Customize.WaitAfterCapture  = 300           -- ms
 Customize.TextureLoadWait   = 600           -- ms
+Customize.SkipExistingImages = true        -- batch clothing/props: skip existing non-empty files; wardrobe recapture still overwrites
 Customize.CaptureAllTextures = false        -- true = all textures, false = texture 0 only
 
 -- Batch / Performance
