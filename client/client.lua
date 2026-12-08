@@ -517,6 +517,12 @@ end
 
 -- Reply to the readiness ping; nil while waiting
 local serverStatus = nil
+local existingShots = {}
+local function ExistingShot(filename)
+    if Customize.SkipExistingImages == false then return false end
+    local ext = Customize.TransparentBg and 'png' or (Customize.ScreenshotFormat or 'png')
+    return existingShots[filename .. '.' .. ext] == true
+end
 RegisterNetEvent('uz_autoshot:client:pong', function(status) serverStatus = status end)
 
 -- A broken server side (server.js failed to load, pngjs missing) otherwise only
@@ -534,6 +540,8 @@ local function ServerReady()
     elseif not serverStatus.ok then
         reason = serverStatus.reason or 'Server refused captures.'
     else
+        existingShots = {}
+        for _, name in ipairs(serverStatus.existing or {}) do existingShots[name] = true end
         return true
     end
 
@@ -1013,13 +1021,18 @@ local function CaptureComponents(ped, gender, selectedSet)
                 WaitForResume()
                 if isCancelled then return end
 
+                local filename = textureId > 0
+                    and ('%s/%d/%d_%d'):format(gender, cat.componentId, drawableId, textureId)
+                    or  ('%s/%d/%d'):format(gender, cat.componentId, drawableId)
+                if ExistingShot(filename) then
+                    captured = captured + 1
+                    SendProgress(captured, totalItems, cat.label)
+                    Wait(0)
+                else
                 local applied = WaitForClothingLoaded(ped, cat.componentId, drawableId, textureId)
                 ReapplyRotation(ped, preset, hasSaved)
                 Wait(Customize.WaitAfterApply)
 
-                local filename = textureId > 0
-                    and ('%s/%d/%d_%d'):format(gender, cat.componentId, drawableId, textureId)
-                    or  ('%s/%d/%d'):format(gender, cat.componentId, drawableId)
                 if applied then
                     CaptureAndUpload(filename, function()
                         local ok = VariationMatches(ped, 'component', cat.componentId, drawableId, textureId)
@@ -1034,6 +1047,7 @@ local function CaptureComponents(ped, gender, selectedSet)
                 SendProgress(captured, totalItems, cat.label)
                 Wait(Customize.WaitAfterCapture)
                 ThrottledWait()
+                end
             end
         end
 
@@ -1073,13 +1087,18 @@ local function CaptureProps(ped, gender, selectedSet)
                 WaitForResume()
                 if isCancelled then return end
 
+                local filename = textureId > 0
+                    and ('%s/prop_%d/%d_%d'):format(gender, cat.propId, drawableId, textureId)
+                    or  ('%s/prop_%d/%d'):format(gender, cat.propId, drawableId)
+                if ExistingShot(filename) then
+                    captured = captured + 1
+                    SendProgress(captured, totalItems, cat.label)
+                    Wait(0)
+                else
                 local applied = WaitForPropLoaded(ped, cat.propId, drawableId, textureId)
                 ReapplyRotation(ped, preset, hasSaved)
                 Wait(Customize.WaitAfterApply)
 
-                local filename = textureId > 0
-                    and ('%s/prop_%d/%d_%d'):format(gender, cat.propId, drawableId, textureId)
-                    or  ('%s/prop_%d/%d'):format(gender, cat.propId, drawableId)
                 if applied then
                     CaptureAndUpload(filename, function()
                         local ok = VariationMatches(ped, 'prop', cat.propId, drawableId, textureId)
@@ -1094,6 +1113,7 @@ local function CaptureProps(ped, gender, selectedSet)
                 SendProgress(captured, totalItems, cat.label)
                 Wait(Customize.WaitAfterCapture)
                 ThrottledWait()
+                end
             end
         end
 
