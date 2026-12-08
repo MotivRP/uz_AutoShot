@@ -368,12 +368,32 @@ function processCapture(src, payload) {
 // Readiness check sent by the client before it enters the studio. No reply at
 // all means this file failed to load; a reply with a reason means it loaded
 // but can't save captures.
+function existingClothingShots() {
+    const result = [];
+    for (const gender of ['male', 'female']) {
+        for (let slot = 0; slot <= 11; slot++) {
+            for (const folder of [String(slot), 'prop_' + slot]) {
+                const dir = path.join(OUTPUT_DIR, gender, folder);
+                try {
+                    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                        if (!entry.isFile() || !/^\d+(?:_\d+)?\.(?:png|webp|jpg)$/.test(entry.name)) continue;
+                        if (fs.statSync(path.join(dir, entry.name)).size > 0) result.push(gender + '/' + folder + '/' + entry.name);
+                    }
+                } catch (err) {
+                    if (err.code !== 'ENOENT') console.log('[uz_AutoShot] Resume scan: ' + err.message);
+                }
+            }
+        }
+    }
+    return result;
+}
+
 onNet('uz_autoshot:server:ping', () => {
     const src = source;
     let reason = null;
     if (!checkAce(src)) reason = 'You lack ' + ACE_NAME + ' on the server.';
     else if (!PNG) reason = 'pngjs missing on server. Delete .yarn.installed and restart the server.';
-    emitNet('uz_autoshot:client:pong', src, { ok: reason === null, reason: reason });
+    emitNet('uz_autoshot:client:pong', src, { ok: reason === null, reason: reason, existing: reason === null ? existingClothingShots() : [] });
 });
 
 onNet('uz_autoshot:server:setBucket', (bucket) => {
