@@ -18,7 +18,7 @@ Customize.StudioHeading     = 180.0
 Customize.WaitAfterApply    = 500           -- ms
 Customize.WaitAfterCapture  = 300           -- ms
 Customize.TextureLoadWait   = 600           -- ms
-Customize.SkipExistingImages = true        -- batch clothing/props: skip existing non-empty files; wardrobe recapture still overwrites
+Customize.SkipExistingImages = true        -- batches skip existing files; individual recaptures still overwrite
 Customize.CaptureAllTextures = false        -- true = all textures, false = texture 0 only
 
 -- Batch / Performance
@@ -32,6 +32,10 @@ Customize.LatentRate        = 8000000       -- bytes/sec per upload (latent even
 Customize.MaxPendingUploads = 2             -- uploads allowed in flight before the capture loop waits for the
                                             -- server to confirm one. Stops slow connections from piling up
                                             -- frames until the client times out.
+
+-- Vehicle frames are streamed by one upload at a time on the remote VPS.
+Customize.VehicleLatentRate = 500000          -- bytes/sec
+Customize.VehicleMaxPendingUploads = 1
 
 -- Chroma Key Screen
 Customize.ChromaKeyColor    = 'magenta'          -- 'green' | 'magenta'

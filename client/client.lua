@@ -553,7 +553,10 @@ local function ServerReady()
 end
 
 local function CaptureAndUpload(filename, verify)
-    WaitForPendingUploads((Customize.MaxPendingUploads or 2) - 1)
+    local vehicle = captureMode == 'vehicle'
+    local pendingLimit = vehicle and (Customize.VehicleMaxPendingUploads or 1) or (Customize.MaxPendingUploads or 2)
+    local latentRate = vehicle and (Customize.VehicleLatentRate or 500000) or (Customize.LatentRate or 8000000)
+    WaitForPendingUploads(pendingLimit - 1)
     if isCancelled then return end
     if verify and not verify() then return end
 
@@ -591,7 +594,7 @@ local function CaptureAndUpload(filename, verify)
     pendingUploads[nextUploadId] = GetGameTimer()
     pendingCount = pendingCount + 1
 
-    TriggerLatentServerEvent('uz_autoshot:server:processCapture', Customize.LatentRate or 8000000, {
+    TriggerLatentServerEvent('uz_autoshot:server:processCapture', latentRate, {
         id          = nextUploadId,
         filename    = filename,
         format      = encoding,
@@ -1354,10 +1357,16 @@ local function CaptureVehicles(selectedModelSet)
     local totalItems, captured = 0, 0
     local modelsToCapture = {}
 
+    local skipped = 0
     for model in pairs(selectedModelSet) do
-        modelsToCapture[#modelsToCapture + 1] = model
-        totalItems = totalItems + 1
+        if ExistingShot('vehicles/' .. model) then
+            skipped = skipped + 1
+        else
+            modelsToCapture[#modelsToCapture + 1] = model
+            totalItems = totalItems + 1
+        end
     end
+    if skipped > 0 then print(('[uz_AutoShot] Vehicle batch: %d existing images skipped, %d remaining'):format(skipped, totalItems)) end
     table.sort(modelsToCapture)
 
     for _, model in ipairs(modelsToCapture) do
