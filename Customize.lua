@@ -200,25 +200,7 @@ Customize.TattooFacing = {
 -- Vehicle Categories
 -- 'auto' = auto-detect all loaded vehicle models via GetAllVehicleModels()
 -- Or use a manual list: { { model = 'adder', label = 'Adder' }, ... }
--- Temporary photo batch for the prepared Motiv RP LDS pack (89 models).
--- When done, restore this block to: Customize.VehicleCategories = 'auto'
-Customize.VehicleCategories = {}
-for model in ([[
-    accolade ariant arias asteropers astronc atlas bansheepo blistacr buffalowb
-    callista caracara6x6 castella clique3 clubgtr coquettewb cwagon dbvolante deluxo2
-    domc dubstag elegant elegyrh6 feltzer9 gauntletc gauntlets gstghell1 hachura
-    hellenstorm hellhound hycrh7 imperial imperialev imperialpas inferrod ingotc issi8s
-    issic jogger joggerpas kawaii komodafr kriegerc lentus mf1 mf1c
-    navarra ncavalcade nebulaw nriata nriata2 nsandstorm nsandstorm2 oraclelwb peacemaker2
-    primolx recursion remustwo rh82 rhinetaxi roxanne sabot sabrecab sancyb4
-    savestrare scharmann scheisser schwartzerc sentinelsg4 seraph3 serena stratumc streiter2
-    sunrise1 surano3 tfdominator thraxd toreador2 trailw tulip2s turismoo turtle
-    vorstand vulture weevilup yosemiteswb zionks zodiac zr150 zr250
-]]):gmatch('%S+') do
-    Customize.VehicleCategories[#Customize.VehicleCategories + 1] = {
-        model = model, label = model, category = 'LDS',
-    }
-end
+Customize.VehicleCategories = 'auto'
 
 -- Object/Prop Categories (world objects)
 -- Add or remove props as needed. Use /shotprop <model> to capture unlisted props.
